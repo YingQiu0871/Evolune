@@ -1,5 +1,5 @@
 package io.github.yingqiu0871.evolune.pk
 
-actual typealias UUID = java.util.UUID
+actual typealias PkUuid = java.util.UUID
 
-internal actual fun randomUuid(): UUID = UUID.randomUUID()
+internal actual fun randomUuid(): PkUuid = PkUuid.randomUUID()

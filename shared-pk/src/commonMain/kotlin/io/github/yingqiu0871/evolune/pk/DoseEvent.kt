@@ -10,7 +10,7 @@ package io.github.yingqiu0871.evolune.pk
  * @param extras 额外参数（如舌下θ、贴片释放速率等）
  */
 data class DoseEvent(
-    val id: UUID = randomUuid(),
+    val id: PkUuid = randomUuid(),
     val route: Route,
     val timeH: Double,
     val doseMG: Double,
