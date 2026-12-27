@@ -1,7 +1,7 @@
 package io.github.yingqiu0871.evolune.pk
 
-import org.junit.Assert.*
-import org.junit.Test
+import kotlin.test.*
+import kotlin.test.Test
 
 /**
  * PK参数库测试

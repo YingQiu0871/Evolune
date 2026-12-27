@@ -1,7 +1,5 @@
 package io.github.yingqiu0871.evolune.pk
 
-import java.util.UUID
-
 /**
  * 给药事件
  * @param id 唯一标识符
@@ -12,7 +10,7 @@ import java.util.UUID
  * @param extras 额外参数（如舌下θ、贴片释放速率等）
  */
 data class DoseEvent(
-    val id: UUID = UUID.randomUUID(),
+    val id: PkUuid = randomUuid(),
     val route: Route,
     val timeH: Double,
     val doseMG: Double,

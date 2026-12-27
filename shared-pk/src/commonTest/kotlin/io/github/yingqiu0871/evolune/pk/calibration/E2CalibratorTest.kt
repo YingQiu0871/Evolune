@@ -5,11 +5,8 @@ import io.github.yingqiu0871.evolune.pk.Ester
 import io.github.yingqiu0871.evolune.pk.Route
 import io.github.yingqiu0871.evolune.pk.SimulationEngine
 import io.github.yingqiu0871.evolune.pk.SimulationResult
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.*
+import kotlin.test.Test
 import kotlin.math.exp
 import kotlin.math.ln
 
@@ -89,7 +86,7 @@ class E2CalibratorTest {
     }
 
     @Test
-    fun `labs outside the range, invalid values and near-zero predictions are excluded`() {
+    fun `labs outside the range invalid values and near-zero predictions are excluded`() {
         val withBaseline = SimulationResult(
             timeH = listOf(0.0, 10.0, 20.0),
             concPGmL = listOf(0.0, 0.5, 80.0),
