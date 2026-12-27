@@ -1,0 +1,101 @@
+name: iOS Build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "iosApp/**"
+      - "shared-pk/**"
+      - ".github/workflows/ios-build.yml"
+      - "gradle/libs.versions.toml"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+  push:
+    branches:
+      - main
+    paths:
+      - "iosApp/**"
+      - "shared-pk/**"
+      - ".github/workflows/ios-build.yml"
+      - "gradle/libs.versions.toml"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: "21"
+          cache: gradle
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Run shared-pk iOS simulator tests
+        run: ./gradlew --no-daemon :shared-pk:iosSimulatorArm64Test
+
+      - name: Assemble EvoluneCore XCFramework
+        run: ./gradlew --no-daemon :shared-pk:assembleEvoluneCoreReleaseXCFramework
+
+      - name: Install XcodeGen and generate Evolune.xcodeproj
+        run: |
+          brew install xcodegen
+          cd iosApp
+          xcodegen generate
+          test -d Evolune.xcodeproj
+
+      - name: Build unsigned iPhone app
+        run: |
+          xcodebuild \
+            -project iosApp/Evolune.xcodeproj \
+            -scheme Evolune \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath iosApp/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="iosApp/build/Build/Products/Release-iphoneos/Evolune.app"
+          test -d "$APP_PATH"
+          rm -rf Payload Evolune-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/Evolune.app
+          zip -qry Evolune-unsigned.ipa Payload
+          test -f Evolune-unsigned.ipa
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: Evolune-unsigned-ipa
+          path: Evolune-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Check IPA integrity
+        run: |
+          set -euo pipefail
+          unzip -l Evolune-unsigned.ipa
+          unzip -l Evolune-unsigned.ipa | grep -F "Payload/Evolune.app/Info.plist"
+          unzip -l Evolune-unsigned.ipa | grep -E "Payload/Evolune.app/Evolune$"

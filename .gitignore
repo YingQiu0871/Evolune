@@ -34,3 +34,12 @@ release-signing.properties
 
 # Release verification output
 /release-artifacts/
+
+# XcodeGen / iOS (generated project stays untracked)
+iosApp/*.xcodeproj
+iosApp/*.xcworkspace
+iosApp/DerivedData/
+iosApp/build/
+xcuserdata/
+*.ipa
+Payload/
