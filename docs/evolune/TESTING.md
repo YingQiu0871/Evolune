@@ -2,8 +2,7 @@
 
 ## 标准 androidTest 环境 / Standard androidTest environment
 
-截至 v1.11.1（2026-10-01），`app` 的 androidTest 共 396 个设备测试；v1.10.0、v1.11.0 与 v1.11.1 发布前在下表标准环境上
-均为 396 个测试、0 失败、0 错误、5 个条件门控跳过（详见各版本发布说明）。其中 Insights / Timeline 的 UI 测试依赖固定的语言与屏幕：Insights / Timeline 的 UI 测试依赖固定的语言与屏幕：
+截至 v1.12.0 / `main` @ `ba6e501`，`app/src/androidTest` 源码中共有 **411** 个 `@Test` 设备测试方法（按源码注解计数，不含 JVM 单元测试，也不含 `wear/src/androidTest` 的 5 个方法）。v1.10.0、v1.11.0 与 v1.11.1 发布前在下表标准环境上均为 396 个测试、0 失败、0 错误、5 个条件门控跳过（详见各版本发布说明）。v1.12.0 发布说明记录了 CI 完整 androidTest 运行通过，但未给出当时的测试总数；本文以当前源码计数为准。Insights / Timeline 的 UI 测试依赖固定的语言与屏幕：
 
 | 项目 | 标准值 |
 |---|---|
@@ -26,6 +25,8 @@ translucent bottom bar; real-activity flows click through semantics (`scrollToAn
 helpers retry until the tab is selected because of the 200 ms navigation throttle.
 
 ## 本地 / Local
+
+本地与 CI 构建使用 JDK 21（`gradle/gradle-daemon-jvm.properties` 的 `toolchainVersion=21`；`apkdebug.yml`、`android-instrumented.yml` 与 `release.yml` 均 `Set up JDK 21`）。模块 `compileOptions` 字节码目标仍为 Java 11。
 
 ```powershell
 # 一次性：创建标准 AVD（需要 cmdline-tools 与 API 35 x86_64 google_apis 镜像）
@@ -53,4 +54,4 @@ helpers retry until the tab is selected because of the 200 ms navigation throttl
 `full` 范围首次在 CI 上运行（2026-10-03，PR #42）：396 个测试约 14 分钟跑完（任务总计约 17 分钟）。第一次有 1 个失败：
 `RealAppImeFrameProbeTest.frameLevelImeMotionAnalysis` 在 5 个输入法弹出周期中的 1 个检测到方向反转。随后同一分支上的
 2 次标准环境全量运行与 1 次 en-US / 1080×1920 全量运行均为 396 个测试、0 失败、5 个条件门控跳过，因此该探针记为间歇失败，
-原因待查（logcat 现已随报告上传，再次失败时可直接查看各周期的帧数据）。
+原因待查（logcat 现已随报告上传，再次失败时可直接查看各周期的帧数据）。v1.12.0 发布说明记录每周完整运行 #46 在 `3244e5a` 上通过；当前 `app` androidTest 源码计数为 411 个 `@Test` 方法。

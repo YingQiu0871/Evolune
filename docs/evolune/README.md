@@ -63,7 +63,7 @@ GitHub Actions 的 `Build Debug APK` 产物只用于开发和测试。Debug 与 
 
 ## 本地开发构建
 
-构建环境：JDK 17、Android SDK 36 和 Git。
+构建环境：JDK 21、Android SDK 36 和 Git。JDK 21 由 `gradle/gradle-daemon-jvm.properties`（`toolchainVersion=21`）指定，CI 工作流同样使用 JDK 21；模块的 `compileOptions` 字节码目标仍为 Java 11。
 
 ```powershell
 .\gradlew.bat test assembleDebug
@@ -92,7 +92,7 @@ reviews/  外部审阅报告和逐项处置记录
 
 ## 数据与隐私
 
-- 用药记录、方案和设置保存在设备本地；Room v3 是核心事实来源。
+- 用药记录、方案和设置保存在设备本地；主库 `AppDatabase`（`evolune_database`，Room v3）是核心事实来源。化验结果保存在独立库 `LabDatabase`（`evolune_labs` v1），不改主库 schema。
 - Health Connect 只在前台显式授权后读取体重；用药数据仍由 Phone 管理。
 - Google Drive 仅提供用户主动的加密备份/恢复；不提供后台或实时云同步。
 - 网络访问用于 GitHub 更新检查以及用户授权的 Google Drive 备份/恢复等已实现服务。
@@ -105,8 +105,8 @@ reviews/  外部审阅报告和逐项处置记录
 - Health Connect 前台体重读取和手动 Google Drive 加密备份已在 v1.2 发布；后台读取、用药写入和实时云同步不在当前范围。
 - Phone Widget Completion 与 Widget Gallery 已分别在 v1.1 和 v1.6 完成并关闭。
 - 轻量 Wear OS App、Tile/Complication Gallery 与 Data Layer 动作已进入 v1.6 稳定版本。
-- History & Insights（v1.7）、全局卫生（v1.8）、维护清理（v1.9）、CPA 估算曲线与设置重排（v1.10）以及毛玻璃导航栏（v1.11）已发布并封版。
-- v1.2–v1.11.1 的已发布历史以 [Roadmap](ROADMAP.md) 为准；CPA 曲线仅显示在首页浓度图，不进入备份/导出，不提供 Widget、Wear 或回顾性 PK 中的 CPA 显示。
+- History & Insights（v1.7）、全局卫生（v1.8）、维护清理（v1.9）、CPA 估算曲线与设置重排（v1.10）、毛玻璃导航栏（v1.11）以及化验结果与实验性 E2 校准（v1.12.0）已发布并封版。
+- v1.2–v1.12.0 的已发布历史以 [Roadmap](ROADMAP.md) 为准；CPA 曲线仅显示在首页浓度图，不进入备份/导出，不提供 Widget、Wear 或回顾性 PK 中的 CPA 显示。
 - Tracked Date 仍为 deferred，没有实体或产品入口。
 - PK 2.0 个性化：v1.12.0 加入化验结果与默认关闭的 E2 幅度校准（仅首页与回顾性页面；PKState、Widget、Wear 不校准）；个人清除率拟合评估后暂不实现。
 
