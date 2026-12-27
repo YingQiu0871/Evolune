@@ -1,8 +1,8 @@
 # 架构
 
-本文描述截至 v1.11.1 的生产架构（2026-10-01 更新；v1.6 基线于 2026-09-12 盘点，v1.7–v1.11.1 增补），历史兼容路径单独标注。事实依据为 v1.11.1 发布源码（`main` 合并提交 `b929fe1`）、v1.6.0 盘点与 [Current Status](CURRENT_STATUS.md)。
+本文描述截至 v1.12.0 的生产架构（2026-12-27 更新；v1.6 基线于 2026-09-12 盘点，v1.7–v1.12.0 增补），历史兼容路径单独标注。事实依据为 v1.12.0 发布源码（`main` 合并提交 `ba6e501`）、v1.6.0 盘点与 [Current Status](CURRENT_STATUS.md)。
 
-## Current Architecture (v1.6 baseline, extended through v1.11.1)
+## Current Architecture (v1.6 baseline, extended through v1.12.0)
 
 ### 模块与逻辑边界
 
@@ -16,10 +16,14 @@ flowchart TD
     WearBridge["Phone Wear Data Layer"] --> Actions
     Actions --> DataAPI["core.dataapi Repository contracts"]
     RoomRepo["data.repository Room implementations"] --> DataAPI
-    RoomRepo --> Room["Room v3"]
+    RoomRepo --> Room["AppDatabase Room v3"]
+    LabRepo["Room lab repository"] --> LabDb["LabDatabase evolune_labs v1"]
     Room --> Domain["core.model domain objects"]
     Domain --> PkAdapter["DomainDoseEventToPkAdapter"]
     PkAdapter --> PK["PK simulation"]
+    LabDb --> Calibration["optional E2 amplitude calibration"]
+    PK --> Calibration
+    Calibration --> HomeRetro["Home / Retrospective PK display"]
     Domain --> Widget
     Domain --> WearBridge
     WearBridge <--> Wear["Wear App / Tiles / Complications / derived cache"]
@@ -36,9 +40,9 @@ The target dependency direction `consumer -> core.dataapi <- Room implementation
 
 ### Room v3 as source of truth
 
-`AppDatabase` is version 3 with `exportSchema = true` and three entities: `DoseEventEntity`, `MedicationPlanEntity`, and `ScheduledDoseSlotEntity`. Schemas 2 and 3 are tracked in `app/schemas/`.
+`AppDatabase` is version 3 with `exportSchema = true` and three entities: `DoseEventEntity`, `MedicationPlanEntity`, and `ScheduledDoseSlotEntity`. The production file name is `evolune_database`. Schemas 2 and 3 are tracked in `app/schemas/`. This main database remains the medication-data source of truth; v1.12.0 did not change its schema or migration chain.
 
-Room is the authoritative local store. Wear preferences, Widget render state and external JSON are caches or exchange formats, not competing sources of truth.
+Since v1.12.0, lab results live in a separate Room database: `LabDatabase` version 1, file name `evolune_labs`, one entity `LabResultEntity`. It is kept apart so the sealed `AppDatabase` v3 schema, its migrations and downgrade safety stay untouched; an older app version never opens `evolune_labs`. Lab rows are not a second medication authority. Wear preferences, Widget render state and external JSON remain caches or exchange formats, not competing sources of truth.
 
 The v2-to-v3 migration:
 
@@ -84,11 +88,22 @@ A default-off cyproterone acetate (CPA) estimate shown only on the Home chart. F
 - **Presentation.** `ConcentrationChart` draws the series on its own right-hand ng/mL axis (E2 keeps pg/mL on the left; values are never summed). Widgets, Wear, Retrospective PK, Insights and History do not show it.
 - **Setting.** `showCpaCurve` (DataStore key `show_cpa_curve`) is a local display preference: not written by the backup codec, not touched by `replaceSettings` on restore, not exported.
 
-### App shell and navigation chrome (v1.10–v1.11)
+### App shell and navigation chrome (v1.10–v1.12)
 
 - **Settings (v1.10.0).** The Settings page is grouped by purpose: concentration estimate (body weight, Health Connect weight sync, CPA curve), appearance, backup & data (Google Drive first; legacy Mahiro JSON import/export collapsed by default) and help & about. The former feature-tutorial and guide rows are one Help entry (`HelpScreen`, a full-screen child route) that links to the feature tutorial and the first-run guide.
 - **Frosted bars (v1.11.0).** On the five primary tabs, content draws under the top app bar and the bottom navigation bar; in the navigation-rail (wide) layout only the top bar is frosted and the rail stays opaque. `ui/components/FrostedChrome.kt` records the content into a Compose `GraphicsLayer` and each bar redraws the part behind it through a RenderEffect blur under a 60% surface tint; scroll containers pad by the bar heights. No new dependency. Full-screen child routes keep the opaque, space-reserving layout.
 - **Records list (v1.11.1).** When exactly one record is added, the Records list scrolls to it; first composition and multi-record imports do not scroll.
+- **Predictive back (v1.12.0).** Every `NavHost` destination is registered through `opaqueComposable`, which wraps the page in a full-size `Box` painted with `MaterialTheme.colorScheme.surface`. During a predictive back gesture the popping and revealed entries are composed together; a transparent root would show the page underneath. Edges that show or hide the primary navigation chrome still use `EnterTransition.None` / `ExitTransition.None` (`PrimaryNavigationChrome.changes`); same-geometry edges keep the settled page motion.
+
+### Lab results and experimental E2 calibration (v1.12.0)
+
+Lab results are recorded from History (`LAB_RESULTS_ROUTE`) and persisted through `RoomLabResultRepository` into `LabDatabase`. Testosterone units may be stored; only estradiol units (pg/mL, pmol/L) can enter E2 calibration.
+
+- **Default off.** Settings toggle `calibrateE2Curve` (`UserSettings.calibrateE2Curve`, DataStore key `calibrate_e2_curve`) defaults to `false`. While it is off, the lab database is not read and Home / retrospective curves match the uncalibrated model.
+- **Multiplicative display layer.** When on, `E2CurveCalibrationCalculator` compares each comparable E2 lab with the uncalibrated model at the draw time, using the unchanged `SimulationEngine` and the full recorded dose history. `E2Calibrator.apply` scales concentrations and AUC by the fitted amplitude; the time grid is unchanged. Home applies that scale only to the displayed `SimulationResult`. Retrospective PK scales the approved series the same way. Calibration is never merged into `PKState`.
+- **`SimulationEngine` is not modified.** Calibration is a separate layer on model output. The production E2 engine, its parameters and golden numerics stay as they were.
+- **Widget and Wear stay uncalibrated.** Widget snapshot loading and Wear publication consume `PKState` / the uncalibrated model. They do not read `e2Calibration` or lab-fitted scale.
+- **Experimental.** σ/τ remain engineering reference values pending independent scientific review. Personal clearance fitting and lab time weighting were evaluated and are not implemented. A calibrated curve is still a model estimate.
 
 ### Widget pipeline
 
@@ -159,6 +174,12 @@ encrypted envelope; `BackupRestoreCoordinator`, B2 restore transactions/journal 
 handle preview, validation, recovery and derived-state refresh. Google Drive is a manual, explicitly
 authorized `appDataFolder` provider with read-back verification and three-generation retention.
 It is separate from Mahiro JSON v1 exchange and does not implement background or real-time cloud sync.
+
+Since v1.12.0, a backup payload that includes lab results is written as payload schema v3
+(`PAYLOAD_SCHEMA_VERSION_LAB_RESULTS = 3`) with a `labResults` array. Lab-free payloads stay schema v2.
+Readers accept v1, v2 and v3. Restoring a v3 backup replaces the lab database; restoring v1/v2 leaves
+`evolune_labs` untouched. When the restore state includes lab results, the restore journal is format v2 so startup recovery can restore both databases.
+Mahiro JSON v1 import/export carries `labResults`.
 
 `AndroidHealthConnectWeightProvider` and `HealthConnectWeightSyncCoordinator` implement optional
 foreground weight reads, with permission/provider states and local/manual freshness protection.
@@ -235,11 +256,15 @@ Shipped as v1.10.0 (2026-09-30). The CPA candidate first proposed in an early v1
 
 Shipped as v1.11.0 (2026-10-01): frosted-glass top and bottom bars on the primary tabs, and widget refresh plus Wear snapshot/dashboard sync moved off the main thread. v1.11.1 (2026-10-01) fixed the Records list so a newly added record scrolls into view. No Room schema, backup or Portable format change, no PK numerics change, Wear module unchanged.
 
+### v1.12: Lab results, experimental E2 calibration and predictive back (completed)
+
+Shipped as v1.12.0 (2026-10-24). Lab results use the separate `evolune_labs` v1 database; `AppDatabase` stays Room v3. Experimental default-off E2 amplitude calibration scales Home and retrospective display curves only and does not modify `SimulationEngine`. Widgets and Wear stay uncalibrated. Encrypted backups that include labs use payload schema v3. Predictive back no longer shows the page underneath: destinations are wrapped in `opaqueComposable`, and chrome show/hide edges keep the None transition. See the sections above and the [v1.12.0 release notes](v1.12.0/V1120_RELEASE_NOTES.md).
+
 ### Deferred evolution
 
 - Gradle module extraction may follow stable package boundaries when build/test isolation justifies it.
 - Tracked Date requires a separate product decision and domain design.
-- Personalized calibration and PK 2.0 require isolated scientific, provenance and regression review. A two-compartment CPA model, CPA on Widgets/Wear/Retrospective PK and other anti-androgen curves are out of the v1.10 scope.
+- Lab-based E2 amplitude calibration shipped in v1.12.0 as an experimental, default-off display option; σ/τ still await independent scientific review. Personal clearance fitting and lab time weighting were evaluated and are not implemented. A two-compartment CPA model, CPA on Widgets/Wear/Retrospective PK and other anti-androgen curves remain out of scope.
 - SQLCipher requires a threat model and tested migration/key-recovery strategy.
 
 Future work must preserve v1.0 migration compatibility, stable IDs, scoped PK attribution, sealed release history and the explicit publication boundary.
