@@ -25,4 +25,5 @@ dependencyResolutionManagement {
 rootProject.name = "Evolune"
 include(":app")
 include(":experience-core")
+include(":shared-pk")
 include(":wear")

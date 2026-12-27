@@ -1,8 +1,8 @@
 package io.github.yingqiu0871.evolune.pk
 
-import kotlinx.coroutines.CancellationException
-import org.junit.Assert.*
-import org.junit.Test
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.test.*
+import kotlin.test.Test
 
 /**
  * 模拟引擎测试
@@ -95,7 +95,7 @@ class SimulationEngineTest {
     fun `cancellation checkpoint propagates before a complete result exists`() {
         var checkpoints = 0
 
-        val thrown = assertThrows(CancellationException::class.java) {
+        val thrown = assertFailsWith<CancellationException> {
             SimulationEngine(
                 events = listOf(
                     DoseEvent(
