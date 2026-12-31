@@ -40,6 +40,7 @@ iosApp/*.xcodeproj
 iosApp/*.xcworkspace
 iosApp/DerivedData/
 iosApp/build/
+iosApp/build-sim/
 xcuserdata/
 *.ipa
 Payload/

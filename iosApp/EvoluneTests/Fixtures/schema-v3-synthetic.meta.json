@@ -1,0 +1,7 @@
+{
+  "sha256": "d1834878d514a7015384de9b59ea564ca67fea3eb45bb238cc16f4714477ac0e",
+  "bytes": 1816,
+  "kdfIterations": 100000,
+  "payloadSchemaVersion": 3,
+  "note": "Synthetic dummy fixture only. No personal medication or lab data."
+}

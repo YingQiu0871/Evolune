@@ -37,13 +37,61 @@ targets:
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGN_IDENTITY: ""
         DEVELOPMENT_TEAM: ""
+        ENABLE_TESTABILITY: YES
         FRAMEWORK_SEARCH_PATHS:
           - $(inherited)
           - $(SRCROOT)/../shared-pk/build/XCFrameworks/release
         OTHER_LDFLAGS:
           - $(inherited)
           - -ObjC
+          - -lsqlite3
     dependencies:
       - framework: ../shared-pk/build/XCFrameworks/release/EvoluneCore.xcframework
         embed: false
         link: true
+      - sdk: libsqlite3.tbd
+  EvoluneTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: EvoluneTests
+        excludes:
+          - "**/.DS_Store"
+          - "Fixtures/**"
+      - path: EvoluneTests/Fixtures
+        buildPhase: resources
+        type: group
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.yingqiu0871.evolune.tests
+        PRODUCT_NAME: EvoluneTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Evolune.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Evolune"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
+        FRAMEWORK_SEARCH_PATHS:
+          - $(inherited)
+          - $(SRCROOT)/../shared-pk/build/XCFrameworks/release
+    dependencies:
+      - target: Evolune
+      - framework: ../shared-pk/build/XCFrameworks/release/EvoluneCore.xcframework
+        embed: false
+        link: true
+schemes:
+  Evolune:
+    build:
+      targets:
+        Evolune: all
+        EvoluneTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - EvoluneTests
