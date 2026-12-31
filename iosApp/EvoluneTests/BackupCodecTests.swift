@@ -88,6 +88,7 @@ final class BackupCodecTests: XCTestCase {
         XCTAssertTrue(BackupTime.isValidZoneId("Z"))
         XCTAssertTrue(BackupTime.isValidZoneId("+08:00"))
         XCTAssertTrue(BackupTime.isValidZoneId("GMT+08:00"))
+        XCTAssertTrue(BackupTime.isValidZoneId("UTC"))
         XCTAssertTrue(BackupTime.isValidZoneId("Asia/Shanghai"))
         XCTAssertTrue(BackupTime.isValidZoneId("America/Los_Angeles"))
         XCTAssertFalse(BackupTime.isValidZoneId("+08:60"))
