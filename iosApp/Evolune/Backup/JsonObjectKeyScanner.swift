@@ -3,7 +3,8 @@ import Foundation
 /// Lexical duplicate-key scan matching Android `JsonObjectKeyScanner`.
 enum JsonObjectKeyScanner {
     static func hasDuplicateKeys(_ text: String) -> Bool {
-        Scanner(text: text).scan()
+        var scanner = Scanner(text: text)
+        return scanner.scan()
     }
 
     private struct Scanner {
