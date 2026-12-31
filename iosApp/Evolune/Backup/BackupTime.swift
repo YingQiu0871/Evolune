@@ -222,6 +222,8 @@ private enum JavaZoneId {
         guard zoneId.count >= 2, let first = zoneId.first, first.isLetter else { return false }
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "/~_+-"))
         guard zoneId.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return false }
-        return TimeZone(identifier: zoneId) != nil
+        // TimeZone(identifier:) also resolves Apple abbreviations such as PST.
+        // Android ZoneId.of rejects those, so require a canonical known identifier.
+        return TimeZone.knownTimeZoneIdentifiers.contains(zoneId)
     }
 }

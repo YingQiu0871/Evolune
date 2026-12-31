@@ -89,8 +89,10 @@ final class BackupCodecTests: XCTestCase {
         XCTAssertTrue(BackupTime.isValidZoneId("+08:00"))
         XCTAssertTrue(BackupTime.isValidZoneId("GMT+08:00"))
         XCTAssertTrue(BackupTime.isValidZoneId("Asia/Shanghai"))
+        XCTAssertTrue(BackupTime.isValidZoneId("America/Los_Angeles"))
         XCTAssertFalse(BackupTime.isValidZoneId("+08:60"))
         XCTAssertFalse(BackupTime.isValidZoneId("+8:00"))
+        // Android ZoneId.of rejects PST; Apple TimeZone(identifier:) may still resolve it.
         XCTAssertFalse(BackupTime.isValidZoneId("PST"))
 
         var payload = SyntheticFixtures.payload()
