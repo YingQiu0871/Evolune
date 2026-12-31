@@ -103,6 +103,11 @@ struct LocalSettings: Equatable {
     }
 }
 
+enum LocalNoteKind {
+    static let event = "EVENT"
+    static let lab = "LAB"
+}
+
 enum LocalStoreError: Error, Equatable {
     case sqlite(String)
     case invalidData(String)
