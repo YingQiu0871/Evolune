@@ -86,4 +86,39 @@ final class LocalStoreTests: XCTestCase {
         XCTAssertEqual(snapshot.settings.bodyWeightKg, 55.0)
         XCTAssertEqual(try store.settings().calibrateE2Curve, false)
     }
+
+    func testDeletingSlotRenumbersRemainingPositionsAndExportSucceeds() throws {
+        let store = try EvoluneLocalStore.inMemory()
+        try store.restore(SyntheticFixtures.payload())
+        let secondSlotId = "55555555-5555-4555-8555-555555555555"
+        try store.upsertSlot(
+            LocalScheduledDoseSlot(
+                id: secondSlotId,
+                planId: SyntheticFixtures.planId,
+                localTime: "20:00",
+                position: 1
+            )
+        )
+
+        try store.deleteSlot(id: SyntheticFixtures.slotId)
+
+        let remaining = try store.slots()
+        XCTAssertEqual(remaining.map(\.id), [secondSlotId])
+        XCTAssertEqual(remaining.map(\.position), [0])
+        XCTAssertEqual(try store.plans().first?.timeOfDay, ["20:00"])
+
+        let snapshot = try store.snapshotPayload()
+        switch EvoluneBackupCodec().validate(snapshot) {
+        case .valid:
+            break
+        case .invalid(let error):
+            XCTFail("export snapshot should stay valid after slot deletion: \(error)")
+        }
+        let exported = try EvoluneBackupService(store: store).exportV3(
+            passphrase: SyntheticFixtures.passphrase,
+            metadata: SyntheticFixtures.metadata,
+            kdfIterations: SyntheticFixtures.kdfIterations
+        )
+        XCTAssertFalse(exported.isEmpty)
+    }
 }

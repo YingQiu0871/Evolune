@@ -83,4 +83,38 @@ final class BackupCodecTests: XCTestCase {
             XCTAssertEqual(error as? EvoluneBackupError, .wrongPassword)
         }
     }
+
+    func testJavaFixedOffsetZoneIdsRoundTrip() throws {
+        XCTAssertTrue(BackupTime.isValidZoneId("Z"))
+        XCTAssertTrue(BackupTime.isValidZoneId("+08:00"))
+        XCTAssertTrue(BackupTime.isValidZoneId("GMT+08:00"))
+        XCTAssertTrue(BackupTime.isValidZoneId("Asia/Shanghai"))
+        XCTAssertFalse(BackupTime.isValidZoneId("+08:60"))
+        XCTAssertFalse(BackupTime.isValidZoneId("+8:00"))
+        XCTAssertFalse(BackupTime.isValidZoneId("PST"))
+
+        var payload = SyntheticFixtures.payload()
+        payload.doseEvents[0].zoneId = "+08:00"
+        let codec = EvoluneBackupCodec()
+        let encoded = try codec.encrypt(
+            payload: payload,
+            passphrase: SyntheticFixtures.passphrase,
+            metadata: SyntheticFixtures.metadata,
+            kdfIterations: SyntheticFixtures.kdfIterations
+        )
+        let decoded = try codec.decrypt(bytes: encoded, passphrase: SyntheticFixtures.passphrase)
+        XCTAssertEqual(decoded.payload.doseEvents.first?.zoneId, "+08:00")
+
+        payload.doseEvents[0].zoneId = "Z"
+        let encodedZ = try codec.encrypt(
+            payload: payload,
+            passphrase: SyntheticFixtures.passphrase,
+            metadata: SyntheticFixtures.metadata,
+            kdfIterations: SyntheticFixtures.kdfIterations
+        )
+        XCTAssertEqual(
+            try codec.decrypt(bytes: encodedZ, passphrase: SyntheticFixtures.passphrase).payload.doseEvents.first?.zoneId,
+            "Z"
+        )
+    }
 }

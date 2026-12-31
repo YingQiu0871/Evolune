@@ -53,8 +53,9 @@ enum BackupTime {
         return resolved.year == year && resolved.month == month && resolved.day == day
     }
 
+    /// Matches Android `EvoluneBackupCodec.isValidZoneId` / Java `ZoneId.of`.
     static func isValidZoneId(_ value: String) -> Bool {
-        TimeZone(identifier: value) != nil
+        JavaZoneId.isValid(value)
     }
 
     static func isCanonicalUuid(_ value: String) -> Bool {
@@ -144,5 +145,83 @@ private enum InstantCanonicalizer {
             return base + "Z"
         }
         return base + String(format: ".%03dZ", millis)
+    }
+}
+
+/// Java `ZoneId.of` acceptance used by the Android backup codec.
+private enum JavaZoneId {
+    static func isValid(_ zoneId: String) -> Bool {
+        if zoneId == "Z" { return true }
+        if zoneId.hasPrefix("+") || zoneId.hasPrefix("-") {
+            return isOffset(zoneId)
+        }
+        if zoneId.hasPrefix("UTC") || zoneId.hasPrefix("GMT") {
+            return prefixed(zoneId, prefixLength: 3)
+        }
+        if zoneId.hasPrefix("UT") {
+            return prefixed(zoneId, prefixLength: 2)
+        }
+        return isRegion(zoneId)
+    }
+
+    private static func prefixed(_ zoneId: String, prefixLength: Int) -> Bool {
+        if zoneId.count == prefixLength {
+            return isRegion(zoneId)
+        }
+        let remainder = String(zoneId.dropFirst(prefixLength))
+        guard remainder.hasPrefix("+") || remainder.hasPrefix("-") else { return false }
+        return isOffset(remainder)
+    }
+
+    /// Java `ZoneOffset.of` formats only.
+    private static func isOffset(_ offsetId: String) -> Bool {
+        if offsetId == "Z" { return true }
+        guard let first = offsetId.first, first == "+" || first == "-" else { return false }
+        let body = String(offsetId.dropFirst())
+        let hour: Int
+        let minute: Int
+        let second: Int
+        switch body.count {
+        case 1, 2:
+            guard body.allSatisfy(\.isNumber), let parsed = Int(body) else { return false }
+            hour = parsed; minute = 0; second = 0
+        case 4:
+            guard body.allSatisfy(\.isNumber),
+                  let parsedHour = Int(body.prefix(2)),
+                  let parsedMinute = Int(body.suffix(2))
+            else { return false }
+            hour = parsedHour; minute = parsedMinute; second = 0
+        case 5:
+            let parts = body.split(separator: ":", omittingEmptySubsequences: false)
+            guard parts.count == 2, parts[0].count == 2, parts[1].count == 2,
+                  let parsedHour = Int(parts[0]), let parsedMinute = Int(parts[1])
+            else { return false }
+            hour = parsedHour; minute = parsedMinute; second = 0
+        case 6:
+            guard body.allSatisfy(\.isNumber),
+                  let parsedHour = Int(body.prefix(2)),
+                  let parsedMinute = Int(body.dropFirst(2).prefix(2)),
+                  let parsedSecond = Int(body.suffix(2))
+            else { return false }
+            hour = parsedHour; minute = parsedMinute; second = parsedSecond
+        case 8:
+            let parts = body.split(separator: ":", omittingEmptySubsequences: false)
+            guard parts.count == 3, parts[0].count == 2, parts[1].count == 2, parts[2].count == 2,
+                  let parsedHour = Int(parts[0]), let parsedMinute = Int(parts[1]), let parsedSecond = Int(parts[2])
+            else { return false }
+            hour = parsedHour; minute = parsedMinute; second = parsedSecond
+        default:
+            return false
+        }
+        if hour > 18 || minute > 59 || second > 59 { return false }
+        if hour == 18 && (minute != 0 || second != 0) { return false }
+        return true
+    }
+
+    private static func isRegion(_ zoneId: String) -> Bool {
+        guard zoneId.count >= 2, let first = zoneId.first, first.isLetter else { return false }
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "/~_+-"))
+        guard zoneId.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return false }
+        return TimeZone(identifier: zoneId) != nil
     }
 }

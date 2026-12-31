@@ -92,7 +92,28 @@ final class EvoluneLocalStore {
     }
 
     func deleteSlot(id: String) throws {
-        try exec("DELETE FROM scheduled_dose_slots WHERE id = ?", bind: { try self.bindText($0, 1, id) })
+        try exec("BEGIN IMMEDIATE")
+        do {
+            let existing: [LocalScheduledDoseSlot] = try query(
+                "SELECT id, planId, localTime, position FROM scheduled_dose_slots WHERE id = ?",
+                bind: { try self.bindText($0, 1, id) }
+            ) { stmt in
+                LocalScheduledDoseSlot(
+                    id: try self.string(stmt, 0),
+                    planId: try self.string(stmt, 1),
+                    localTime: try self.string(stmt, 2),
+                    position: Int(sqlite3_column_int(stmt, 3))
+                )
+            }
+            try exec("DELETE FROM scheduled_dose_slots WHERE id = ?", bind: { try self.bindText($0, 1, id) })
+            if let planId = existing.first?.planId {
+                try renumberSlots(planId: planId)
+            }
+            try exec("COMMIT")
+        } catch {
+            try? exec("ROLLBACK")
+            throw error
+        }
     }
 
     func slots() throws -> [LocalScheduledDoseSlot] {
@@ -501,12 +522,59 @@ final class EvoluneLocalStore {
         }
     }
 
-    private func query<T>(_ sql: String, map: (OpaquePointer) throws -> T) throws -> [T] {
+    /// Android `RoomMedicationPlanRepository.save` rewrites slots through
+    /// `chronologicallyOrdered()`: sort by localTime then position, then assign 0..<n.
+    private func renumberSlots(planId: String) throws {
+        let remaining: [LocalScheduledDoseSlot] = try query(
+            "SELECT id, planId, localTime, position FROM scheduled_dose_slots WHERE planId = ?",
+            bind: { try self.bindText($0, 1, planId) }
+        ) { stmt in
+            LocalScheduledDoseSlot(
+                id: try self.string(stmt, 0),
+                planId: try self.string(stmt, 1),
+                localTime: try self.string(stmt, 2),
+                position: Int(sqlite3_column_int(stmt, 3))
+            )
+        }
+        let ordered = remaining.sorted {
+            if $0.localTime != $1.localTime { return $0.localTime < $1.localTime }
+            return $0.position < $1.position
+        }
+        for (index, slot) in ordered.enumerated() {
+            try exec(
+                "UPDATE scheduled_dose_slots SET position = ? WHERE id = ?",
+                bind: { stmt in
+                    sqlite3_bind_int(stmt, 1, Int32(-(index + 1)))
+                    try self.bindText(stmt, 2, slot.id)
+                }
+            )
+        }
+        for (index, slot) in ordered.enumerated() {
+            try exec(
+                "UPDATE scheduled_dose_slots SET position = ? WHERE id = ?",
+                bind: { stmt in
+                    sqlite3_bind_int(stmt, 1, Int32(index))
+                    try self.bindText(stmt, 2, slot.id)
+                }
+            )
+        }
+        if var plan = try plans().first(where: { $0.id == planId }) {
+            plan.timeOfDay = ordered.map(\.localTime)
+            try upsertPlan(plan)
+        }
+    }
+
+    private func query<T>(
+        _ sql: String,
+        bind: ((OpaquePointer) throws -> Void)? = nil,
+        map: (OpaquePointer) throws -> T
+    ) throws -> [T] {
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
             throw LocalStoreError.sqlite(lastError())
         }
         defer { sqlite3_finalize(stmt) }
+        if let bind { try bind(stmt) }
         var rows: [T] = []
         while sqlite3_step(stmt) == SQLITE_ROW {
             rows.append(try map(stmt))
