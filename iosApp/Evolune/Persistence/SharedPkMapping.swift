@@ -1,0 +1,59 @@
+import EvoluneCore
+import Foundation
+
+/// Slice 4 mapping seam: local records → `:shared-pk` types. No SimulationEngine calls here.
+enum SharedPkMapping {
+    static func route(from wire: String) -> Route? {
+        switch wire {
+        case "INJECTION": return .injection
+        case "ORAL": return .oral
+        case "SUBLINGUAL": return .sublingual
+        case "GEL": return .gel
+        case "PATCH_APPLY": return .patchApply
+        case "PATCH_REMOVE": return .patchRemove
+        case "ANTIANDROGEN": return .antiandrogen
+        default: return nil
+        }
+    }
+
+    static func ester(from wire: String) -> Ester? {
+        switch wire {
+        case "E2": return .e2
+        case "EB": return .eb
+        case "EV": return .ev
+        case "EC": return .ec
+        case "EN": return .en
+        default: return nil
+        }
+    }
+
+    static func extraKey(from wire: String) -> DoseEvent.ExtraKey? {
+        switch wire {
+        case "CONCENTRATION_MG_ML": return .concentrationMgMl
+        case "AREA_CM2": return .areaCm2
+        case "RELEASE_RATE_UG_PER_DAY": return .releaseRateUgPerDay
+        case "SUBLINGUAL_THETA": return .sublingualTheta
+        case "SUBLINGUAL_TIER": return .sublingualTier
+        case "ANTI_ANDROGEN_TYPE": return .antiAndrogenType
+        default: return nil
+        }
+    }
+
+    /// Builds a PK dose using the Slice 2 factory, then leaves extras for the caller.
+    /// `timeH` is the Room/legacy absolute hour value (`epochMillis / 3_600_000`).
+    static func pkDoseEvent(from event: LocalDoseEvent) -> DoseEvent? {
+        guard let route = route(from: event.route), let ester = ester(from: event.ester) else {
+            return nil
+        }
+        return PkSwiftInteropKt.createPkDoseEvent(
+            route: route,
+            timeH: event.timeH,
+            doseMG: event.doseMG,
+            ester: ester
+        )
+    }
+
+    static func epochMillisToTimeH(_ epochMillis: Int64) -> Double {
+        Double(epochMillis) / 3_600_000.0
+    }
+}
