@@ -13,6 +13,7 @@ struct PlanDraft: Equatable {
     var intervalDays: Int = 1
     var isEnabled: Bool = true
     var extras: [String: Double] = [:]
+    var antiAndrogenType: Double = 0
     var createdAtEpochMillis: Int64 = 0
 }
 
@@ -53,6 +54,7 @@ final class PlansViewModel: ObservableObject {
             intervalDays: max(plan.intervalDays, 1),
             isEnabled: plan.isEnabled,
             extras: plan.extras,
+            antiAndrogenType: plan.extras["ANTI_ANDROGEN_TYPE"] ?? 0,
             createdAtEpochMillis: plan.createdAtEpochMillis
         )
         if draft.localTimes.isEmpty {
@@ -93,7 +95,7 @@ final class PlansViewModel: ObservableObject {
             daysOfWeek: draft.scheduleType == "WEEKLY" ? draft.daysOfWeek.sorted() : [],
             intervalDays: draft.scheduleType == "CUSTOM" ? max(draft.intervalDays, 1) : 1,
             isEnabled: draft.isEnabled,
-            extras: extrasForRoute(draft.route, existing: draft.extras),
+            extras: extrasForRoute(draft.route, existing: draft.extras, antiAndrogenType: draft.antiAndrogenType),
             createdAtEpochMillis: draft.createdAtEpochMillis == 0 ? DisplayFormat.epochMillis(Date()) : draft.createdAtEpochMillis
         )
         await session.savePlan(plan, localTimes: times)
@@ -109,10 +111,10 @@ final class PlansViewModel: ObservableObject {
         await session.deletePlan(id: plan.id)
     }
 
-    private func extrasForRoute(_ route: String, existing: [String: Double]) -> [String: Double] {
+    private func extrasForRoute(_ route: String, existing: [String: Double], antiAndrogenType: Double) -> [String: Double] {
         if route == "ANTIANDROGEN" {
             var extras = existing
-            extras["ANTI_ANDROGEN_TYPE"] = extras["ANTI_ANDROGEN_TYPE"] ?? 0
+            extras["ANTI_ANDROGEN_TYPE"] = antiAndrogenType
             return extras
         }
         return existing

@@ -104,7 +104,7 @@ enum PkCurveService {
             e2Points = zip(times, concs).map { timeH, conc in
                 PkCurvePoint(timeH: timeH, date: date(fromTimeH: timeH), concentration: conc)
             }
-            currentE2 = interpolate(times: times, values: concs, at: nowH)
+            currentE2 = evaluateE2(events: e2Events, bodyWeightKg: settings.bodyWeightKg, at: nowH).map { $0 * scale }
         }
 
         var cpaPoints: [PkCurvePoint] = []
@@ -123,7 +123,7 @@ enum PkCurveService {
             cpaPoints = zip(times, concs).map { timeH, conc in
                 PkCurvePoint(timeH: timeH, date: date(fromTimeH: timeH), concentration: conc)
             }
-            currentCpa = interpolate(times: times, values: concs, at: nowH)
+            currentCpa = evaluateCpa(events: cpaEvents, bodyWeightKg: settings.bodyWeightKg, at: nowH)
         }
 
         return PkCurveSnapshot(
@@ -162,6 +162,31 @@ enum PkCurveService {
             return KotlinBridge.doubles(from: predicted).first.map { KotlinDouble(double: $0) }
         }
         return E2Calibrator.shared.fit(points: points)
+    }
+
+    /// Evaluates the uncalibrated model at `hour`, independent of chart sampling.
+    static func evaluateE2(events: [DoseEvent], bodyWeightKg: Double, at hour: Double) -> Double? {
+        let predicted = SimulationEngine(
+            events: events,
+            bodyWeightKG: bodyWeightKg,
+            startTimeH: hour,
+            endTimeH: hour + 1.0,
+            numberOfSteps: 2,
+            cancellationCheck: {}
+        ).run().concPGmL
+        return KotlinBridge.doubles(from: predicted).first
+    }
+
+    static func evaluateCpa(events: [DoseEvent], bodyWeightKg: Double, at hour: Double) -> Double? {
+        let series = CpaSimulator.shared.simulate(
+            events: events,
+            bodyWeightKG: bodyWeightKg,
+            startTimeH: hour,
+            endTimeH: hour + 1.0,
+            numberOfSteps: 2,
+            cancellationCheck: {}
+        )
+        return KotlinBridge.doubles(from: series.concNgMl).first
     }
 
     static func interpolate(times: [Double], values: [Double], at hour: Double) -> Double? {

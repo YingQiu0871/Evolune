@@ -73,6 +73,18 @@ final class RecordsViewModelTests: XCTestCase {
         XCTAssertTrue(session.events.isEmpty)
         XCTAssertEqual(records.validationMessage, "请输入大于 0 的剂量。")
     }
+
+    func testManualAntiandrogenRecordStoresCpaTypeForCurveDisplay() throws {
+        let session = try makeSession()
+        let records = RecordsViewModel(session: session)
+        records.beginCreate()
+        records.draft.route = "ANTIANDROGEN"
+        records.draft.ester = "E2"
+        records.draft.doseMGText = "50"
+        records.draft.antiAndrogenType = 0
+        XCTAssertTrue(records.saveDraft())
+        XCTAssertEqual(session.events.first?.extras["ANTI_ANDROGEN_TYPE"], 0)
+    }
 }
 
 @MainActor

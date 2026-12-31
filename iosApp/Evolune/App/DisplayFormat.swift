@@ -32,6 +32,13 @@ enum DisplayFormat {
         ("NMOL_PER_L", "nmol/L")
     ]
 
+    static let antiAndrogens: [(code: Double, title: String)] = [
+        (0, "醋酸环丙孕酮"),
+        (1, "醋酸甲羟孕酮"),
+        (2, "比卡鲁胺"),
+        (3, "螺内酯")
+    ]
+
     static let weekdays: [(java: Int, title: String)] = [
         (1, "周一"), (2, "周二"), (3, "周三"), (4, "周四"),
         (5, "周五"), (6, "周六"), (7, "周日")

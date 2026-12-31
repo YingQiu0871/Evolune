@@ -90,4 +90,35 @@ final class ReminderSchedulerTests: XCTestCase {
         plan.isEnabled = true
         XCTAssertEqual(ReminderPlanner.reminders(for: plan, slots: [slot], now: Date()).count, 1)
     }
+
+    func testCustomThirtyDayPlanSchedulesNextOccurrenceBeyondSixteenDays() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let created = Date(timeIntervalSince1970: 1_767_340_800) // 2026-01-02 08:00 UTC
+        let now = calendar.date(byAdding: .day, value: 10, to: created)!
+        let plan = LocalMedicationPlan(
+            id: SyntheticFixtures.planId,
+            name: "Synthetic custom plan",
+            route: "INJECTION",
+            ester: "EV",
+            doseMG: 1.0,
+            scheduleType: "CUSTOM",
+            timeOfDay: ["08:00"],
+            daysOfWeek: [],
+            intervalDays: 30,
+            isEnabled: true,
+            extras: [:],
+            createdAtEpochMillis: DisplayFormat.epochMillis(created)
+        )
+        let slot = LocalScheduledDoseSlot(
+            id: SyntheticFixtures.slotId,
+            planId: plan.id,
+            localTime: "08:00",
+            position: 0
+        )
+        let reminders = ReminderPlanner.reminders(for: plan, slots: [slot], now: now, calendar: calendar)
+        XCTAssertFalse(reminders.isEmpty)
+        let first = try XCTUnwrap(reminders.first)
+        XCTAssertGreaterThan(first.fireDate.timeIntervalSince(now), 16 * 24 * 3600)
+    }
 }

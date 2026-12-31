@@ -113,9 +113,17 @@ struct DoseEventEditorView: View {
                         Text(item.title).tag(item.wire)
                     }
                 }
-                Picker("药物", selection: $model.draft.ester) {
-                    ForEach(DisplayFormat.esters, id: \.wire) { item in
-                        Text(item.title).tag(item.wire)
+                if model.draft.route == "ANTIANDROGEN" {
+                    Picker("抗雄药物", selection: $model.draft.antiAndrogenType) {
+                        ForEach(DisplayFormat.antiAndrogens, id: \.code) { item in
+                            Text(item.title).tag(item.code)
+                        }
+                    }
+                } else {
+                    Picker("药物", selection: $model.draft.ester) {
+                        ForEach(DisplayFormat.esters, id: \.wire) { item in
+                            Text(item.title).tag(item.wire)
+                        }
                     }
                 }
                 TextField("剂量 (mg)", text: $model.draft.doseMGText)

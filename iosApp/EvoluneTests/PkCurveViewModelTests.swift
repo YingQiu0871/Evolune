@@ -65,6 +65,38 @@ final class PkCurveViewModelTests: XCTestCase {
         XCTAssertEqual(spanHours, 7 * 24 + 7 * 8, accuracy: 0.1)
     }
 
+    func testCurrentConcentrationIsEvaluatedAtNowRatherThanChartInterpolation() throws {
+        let session = try makeSession()
+        let now = Date(timeIntervalSince1970: 1_767_427_200)
+        try session.store.upsertEvent(
+            LocalDoseEvent(
+                id: SyntheticFixtures.eventId,
+                route: "ORAL",
+                timeH: SharedPkMapping.epochMillisToTimeH(DisplayFormat.epochMillis(now)),
+                doseMG: 1.0,
+                ester: "E2",
+                extras: [:],
+                occurredAtEpochMillis: DisplayFormat.epochMillis(now),
+                zoneId: "UTC",
+                localDate: "2026-01-03",
+                slotId: nil,
+                source: "MANUAL",
+                status: "RECORDED",
+                revision: 1
+            )
+        )
+        session.reload()
+        let model = PkCurveViewModel(session: session)
+        model.setWindow(.days7)
+        model.refresh(now: now)
+        let current = try XCTUnwrap(model.snapshot.currentE2PgMl)
+        XCTAssertEqual(current, 0, accuracy: 0.05)
+
+        model.setWindow(.days30)
+        model.refresh(now: now)
+        XCTAssertEqual(try XCTUnwrap(model.snapshot.currentE2PgMl), current, accuracy: 0.05)
+    }
+
     private func seedSyntheticDose(_ session: AppSession) throws {
         try session.store.upsertEvent(
             LocalDoseEvent(

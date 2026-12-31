@@ -9,6 +9,7 @@ struct DoseEventDraft: Equatable {
     var occurredAt: Date = Date()
     var note: String = ""
     var extras: [String: Double] = [:]
+    var antiAndrogenType: Double = 0
     var slotId: String?
     var revision: Int64 = 1
 }
@@ -61,6 +62,7 @@ final class RecordsViewModel: ObservableObject {
             occurredAt: Date(timeIntervalSince1970: TimeInterval(event.occurredAtEpochMillis) / 1000.0),
             note: session.eventNotes[event.id] ?? "",
             extras: event.extras,
+            antiAndrogenType: event.extras["ANTI_ANDROGEN_TYPE"] ?? 0,
             slotId: event.slotId,
             revision: event.revision
         )
@@ -76,13 +78,17 @@ final class RecordsViewModel: ObservableObject {
         }
         let millis = DisplayFormat.epochMillis(draft.occurredAt)
         let existing = draft.id.flatMap { id in session.events.first(where: { $0.id == id }) }
+        var extras = draft.extras
+        if draft.route == "ANTIANDROGEN" {
+            extras["ANTI_ANDROGEN_TYPE"] = draft.antiAndrogenType
+        }
         let event = LocalDoseEvent(
             id: draft.id ?? DisplayFormat.newId(),
             route: draft.route,
             timeH: SharedPkMapping.epochMillisToTimeH(millis),
             doseMG: dose,
             ester: draft.ester,
-            extras: draft.extras,
+            extras: extras,
             occurredAtEpochMillis: millis,
             zoneId: existing?.zoneId ?? TimeZone.current.identifier,
             localDate: DisplayFormat.localDateString(from: draft.occurredAt),

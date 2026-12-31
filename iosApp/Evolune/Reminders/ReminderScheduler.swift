@@ -23,7 +23,8 @@ protocol ReminderScheduling: AnyObject {
 
 enum ReminderPlanner {
     static let identifierPrefix = "evolune.plan."
-    static let customHorizonDays = 16
+    static let customOccurrenceCount = 8
+    static let customSearchDays = 120
 
     static func reminders(
         for plan: LocalMedicationPlan,
@@ -136,7 +137,10 @@ enum ReminderPlanner {
         let created = Date(timeIntervalSince1970: TimeInterval(plan.createdAtEpochMillis) / 1000.0)
         let startDay = calendar.startOfDay(for: created)
         var items: [ScheduledReminder] = []
-        for offset in 0..<customHorizonDays {
+        // Walk far enough to cover long intervals such as 30 days, then keep the next
+        // few occurrences. App launch and foregrounding replenish this queue.
+        for offset in 0..<customSearchDays {
+            if items.count >= customOccurrenceCount { break }
             guard let day = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now)) else { continue }
             let daysFromStart = calendar.dateComponents([.day], from: startDay, to: day).day ?? 0
             guard daysFromStart >= 0, daysFromStart % interval == 0 else { continue }
