@@ -169,8 +169,11 @@ private enum JavaZoneId {
             return isRegion(zoneId)
         }
         let remainder = String(zoneId.dropFirst(prefixLength))
-        guard remainder.hasPrefix("+") || remainder.hasPrefix("-") else { return false }
-        return isOffset(remainder)
+        if remainder.hasPrefix("+") || remainder.hasPrefix("-") {
+            return isOffset(remainder)
+        }
+        // Region IDs such as GMT0 and UCT share these prefixes but are not offsets.
+        return isRegion(zoneId)
     }
 
     /// Java `ZoneOffset.of` formats only.
@@ -831,6 +834,7 @@ private enum JavaZoneId {
         "US/Mountain",
         "US/Pacific",
         "US/Samoa",
+        "UT",
         "UTC",
         "Universal",
         "W-SU",

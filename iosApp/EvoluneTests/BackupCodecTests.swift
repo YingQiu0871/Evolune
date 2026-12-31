@@ -89,6 +89,9 @@ final class BackupCodecTests: XCTestCase {
         XCTAssertTrue(BackupTime.isValidZoneId("+08:00"))
         XCTAssertTrue(BackupTime.isValidZoneId("GMT+08:00"))
         XCTAssertTrue(BackupTime.isValidZoneId("UTC"))
+        XCTAssertTrue(BackupTime.isValidZoneId("UT"))
+        XCTAssertTrue(BackupTime.isValidZoneId("GMT0"))
+        XCTAssertTrue(BackupTime.isValidZoneId("UCT"))
         XCTAssertTrue(BackupTime.isValidZoneId("Asia/Shanghai"))
         XCTAssertTrue(BackupTime.isValidZoneId("America/Los_Angeles"))
         XCTAssertFalse(BackupTime.isValidZoneId("+08:60"))
@@ -107,6 +110,18 @@ final class BackupCodecTests: XCTestCase {
         )
         let decoded = try codec.decrypt(bytes: encoded, passphrase: SyntheticFixtures.passphrase)
         XCTAssertEqual(decoded.payload.doseEvents.first?.zoneId, "+08:00")
+
+        payload.doseEvents[0].zoneId = "GMT0"
+        let encodedGmt0 = try codec.encrypt(
+            payload: payload,
+            passphrase: SyntheticFixtures.passphrase,
+            metadata: SyntheticFixtures.metadata,
+            kdfIterations: SyntheticFixtures.kdfIterations
+        )
+        XCTAssertEqual(
+            try codec.decrypt(bytes: encodedGmt0, passphrase: SyntheticFixtures.passphrase).payload.doseEvents.first?.zoneId,
+            "GMT0"
+        )
 
         payload.doseEvents[0].zoneId = "Z"
         let encodedZ = try codec.encrypt(
