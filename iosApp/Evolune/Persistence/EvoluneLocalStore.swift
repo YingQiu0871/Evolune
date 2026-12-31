@@ -159,6 +159,7 @@ final class EvoluneLocalStore {
 
     func deleteEvent(id: String) throws {
         try exec("DELETE FROM dose_events WHERE id = ?", bind: { try self.bindText($0, 1, id) })
+        try setNote(kind: LocalNoteKind.event, id: id, note: nil)
     }
 
     func events() throws -> [LocalDoseEvent] {
@@ -207,6 +208,7 @@ final class EvoluneLocalStore {
 
     func deleteLab(id: String) throws {
         try exec("DELETE FROM lab_results WHERE id = ?", bind: { try self.bindText($0, 1, id) })
+        try setNote(kind: LocalNoteKind.lab, id: id, note: nil)
     }
 
     func labs() throws -> [LocalLabResult] {
@@ -407,6 +409,7 @@ final class EvoluneLocalStore {
             }
             let preserved = try settings()
             try saveSettings(.fromBackup(payload.settings, preservingLocal: preserved))
+            try pruneOrphanNotes()
             try exec("COMMIT")
         } catch {
             try? exec("ROLLBACK")
@@ -499,8 +502,105 @@ final class EvoluneLocalStore {
             )
             """
         )
+        try exec(
+            """
+            CREATE TABLE IF NOT EXISTS local_notes (
+              entityKind TEXT NOT NULL,
+              entityId TEXT NOT NULL,
+              note TEXT NOT NULL,
+              PRIMARY KEY (entityKind, entityId)
+            )
+            """
+        )
         if try settingsRowMissing() {
             try saveSettings(.default)
+        }
+    }
+
+    func note(kind: String, id: String) throws -> String? {
+        let rows: [String] = try query(
+            "SELECT note FROM local_notes WHERE entityKind = ? AND entityId = ?",
+            bind: { stmt in
+                try self.bindText(stmt, 1, kind)
+                try self.bindText(stmt, 2, id)
+            }
+        ) { stmt in
+            try self.string(stmt, 0)
+        }
+        return rows.first
+    }
+
+    func notes(kind: String) throws -> [String: String] {
+        let rows: [(String, String)] = try query(
+            "SELECT entityId, note FROM local_notes WHERE entityKind = ?",
+            bind: { try self.bindText($0, 1, kind) }
+        ) { stmt in
+            (try self.string(stmt, 0), try self.string(stmt, 1))
+        }
+        return Dictionary(uniqueKeysWithValues: rows)
+    }
+
+    func setNote(kind: String, id: String, note: String?) throws {
+        let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if trimmed.isEmpty {
+            try exec(
+                "DELETE FROM local_notes WHERE entityKind = ? AND entityId = ?",
+                bind: { stmt in
+                    try self.bindText(stmt, 1, kind)
+                    try self.bindText(stmt, 2, id)
+                }
+            )
+            return
+        }
+        try exec(
+            """
+            INSERT INTO local_notes (entityKind, entityId, note)
+            VALUES (?, ?, ?)
+            ON CONFLICT(entityKind, entityId) DO UPDATE SET note=excluded.note
+            """,
+            bind: { stmt in
+                try self.bindText(stmt, 1, kind)
+                try self.bindText(stmt, 2, id)
+                try self.bindText(stmt, 3, trimmed)
+            }
+        )
+    }
+
+    /// Replaces every slot for a plan. Positions are assigned after sorting by local time.
+    func replaceSlots(planId: String, localTimes: [String]) throws {
+        try exec("BEGIN IMMEDIATE")
+        do {
+            try exec("DELETE FROM scheduled_dose_slots WHERE planId = ?", bind: { try self.bindText($0, 1, planId) })
+            let ordered = localTimes.compactMap { BackupTime.canonicalLocalTime($0) }.sorted()
+            for (index, time) in ordered.enumerated() {
+                try upsertSlot(
+                    LocalScheduledDoseSlot(
+                        id: UUID().uuidString.lowercased(),
+                        planId: planId,
+                        localTime: time,
+                        position: index
+                    )
+                )
+            }
+            if var plan = try plans().first(where: { $0.id == planId }) {
+                plan.timeOfDay = ordered
+                try upsertPlan(plan)
+            }
+            try exec("COMMIT")
+        } catch {
+            try? exec("ROLLBACK")
+            throw error
+        }
+    }
+
+    func pruneOrphanNotes() throws {
+        let eventIds = Set(try events().map(\.id))
+        let labIds = Set(try labs().map(\.id))
+        for (id, _) in try notes(kind: LocalNoteKind.event) where !eventIds.contains(id) {
+            try setNote(kind: LocalNoteKind.event, id: id, note: nil)
+        }
+        for (id, _) in try notes(kind: LocalNoteKind.lab) where !labIds.contains(id) {
+            try setNote(kind: LocalNoteKind.lab, id: id, note: nil)
         }
     }
 

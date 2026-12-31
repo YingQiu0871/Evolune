@@ -39,21 +39,55 @@ enum SharedPkMapping {
         }
     }
 
-    /// Builds a PK dose using the Slice 2 factory, then leaves extras for the caller.
+    /// Builds a PK dose using the Slice 2 factory, then copies extras onto a full `DoseEvent`.
     /// `timeH` is the Room/legacy absolute hour value (`epochMillis / 3_600_000`).
     static func pkDoseEvent(from event: LocalDoseEvent) -> DoseEvent? {
-        guard let route = route(from: event.route), let ester = ester(from: event.ester) else {
+        guard event.status == "RECORDED",
+              let route = route(from: event.route),
+              let ester = ester(from: event.ester)
+        else {
             return nil
         }
-        return PkSwiftInteropKt.createPkDoseEvent(
+        let base = PkSwiftInteropKt.createPkDoseEvent(
             route: route,
             timeH: event.timeH,
             doseMG: event.doseMG,
             ester: ester
         )
+        let extras = KotlinBridge.extrasMap(event.extras)
+        if extras.isEmpty {
+            return base
+        }
+        return base.doCopy(
+            id: base.id,
+            route: base.route,
+            timeH: base.timeH,
+            doseMG: base.doseMG,
+            ester: base.ester,
+            extras: extras
+        )
     }
 
     static func epochMillisToTimeH(_ epochMillis: Int64) -> Double {
         Double(epochMillis) / 3_600_000.0
+    }
+
+    static func timeHToEpochMillis(_ timeH: Double) -> Int64 {
+        Int64((timeH * 3_600_000.0).rounded())
+    }
+
+    static func e2Lab(from lab: LocalLabResult) -> E2LabResult? {
+        let unit: E2LabUnit
+        switch lab.unit {
+        case "PG_PER_ML": unit = .pgPerMl
+        case "PMOL_PER_L": unit = .pmolPerL
+        default: return nil
+        }
+        return E2LabResult(
+            id: lab.id,
+            timeH: epochMillisToTimeH(lab.measuredAtEpochMillis),
+            value: lab.value,
+            unit: unit
+        )
     }
 }
