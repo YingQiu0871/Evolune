@@ -129,6 +129,9 @@ private struct SettingsScreen: View {
                 }
             }
             .navigationTitle("设置")
+            .onChange(of: session.settings.bodyWeightKg) { _, _ in
+                settingsModel.refreshFromSession()
+            }
             .fileExporter(
                 isPresented: $backup.exporterPresented,
                 document: BackupFileDocument(data: backup.exportDocument?.data ?? Data()),

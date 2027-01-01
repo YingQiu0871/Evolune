@@ -37,10 +37,38 @@ final class SettingsAndNavigationTests: XCTestCase {
         XCTAssertTrue(settings.savedConfirmationVisible)
         XCTAssertFalse(settings.canSaveWeight)
 
-        settings.weightText = "62.5"
+        settings.weightText = "63"
         settings.weightTextDidChange()
         XCTAssertFalse(settings.savedConfirmationVisible)
+        XCTAssertTrue(settings.canSaveWeight)
+    }
+
+    func testNormalizedSaveKeepsConfirmationAndRestoreRefreshesUntouchedWeight() throws {
+        let session = try makeSession()
+        let settings = SettingsViewModel(session: session)
+
+        settings.weightText = "62,50"
+        settings.weightTextDidChange()
+        XCTAssertTrue(settings.saveWeight())
+        XCTAssertEqual(session.settings.bodyWeightKg, 62.5)
+        XCTAssertEqual(settings.weightText, "62.5")
+        settings.weightTextDidChange()
+        XCTAssertTrue(settings.savedConfirmationVisible)
+
+        var restored = session.settings
+        restored.bodyWeightKg = 70
+        session.saveSettings(restored)
+        settings.refreshFromSession()
+        XCTAssertEqual(settings.weightText, "70")
         XCTAssertFalse(settings.canSaveWeight)
+
+        settings.weightText = "71"
+        settings.weightTextDidChange()
+        restored.bodyWeightKg = 68
+        session.saveSettings(restored)
+        settings.refreshFromSession()
+        XCTAssertEqual(settings.weightText, "71")
+        XCTAssertTrue(settings.canSaveWeight)
     }
 
     func testLabsLiveInSettingsSummaryRatherThanATab() throws {

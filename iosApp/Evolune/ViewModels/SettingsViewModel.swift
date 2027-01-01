@@ -4,6 +4,8 @@ import Foundation
 @MainActor
 final class SettingsViewModel: ObservableObject {
     private let session: AppSession
+    private var loadedWeightKg: Double
+    private var applyingProgrammaticWeightText = false
 
     @Published var weightText: String
     @Published var validationMessage: String?
@@ -11,6 +13,7 @@ final class SettingsViewModel: ObservableObject {
 
     init(session: AppSession) {
         self.session = session
+        self.loadedWeightKg = session.settings.bodyWeightKg
         self.weightText = DisplayFormat.weightText(session.settings.bodyWeightKg)
     }
 
@@ -35,13 +38,26 @@ final class SettingsViewModel: ObservableObject {
     }
 
     func weightTextDidChange() {
+        if applyingProgrammaticWeightText {
+            return
+        }
+        if savedConfirmationVisible && isWeightUnchanged {
+            validationMessage = currentValidationMessage()
+            return
+        }
         savedConfirmationVisible = false
         validationMessage = currentValidationMessage()
     }
 
     func refreshFromSession() {
-        if isWeightUnchanged || weightText == DisplayFormat.weightText(session.settings.bodyWeightKg) {
-            weightText = DisplayFormat.weightText(session.settings.bodyWeightKg)
+        let sessionWeight = session.settings.bodyWeightKg
+        guard isUntouchedWeightField else { return }
+        let restoredDifferentWeight = abs(sessionWeight - loadedWeightKg) >= 0.000_000_1
+        loadedWeightKg = sessionWeight
+        applyProgrammaticWeightText(DisplayFormat.weightText(sessionWeight))
+        validationMessage = nil
+        if restoredDifferentWeight {
+            savedConfirmationVisible = false
         }
     }
 
@@ -63,10 +79,25 @@ final class SettingsViewModel: ObservableObject {
             validationMessage = session.lastError
             return false
         }
-        weightText = DisplayFormat.weightText(value)
+        loadedWeightKg = value
+        applyProgrammaticWeightText(DisplayFormat.weightText(value))
         validationMessage = nil
         savedConfirmationVisible = true
         return true
+    }
+
+    private var isUntouchedWeightField: Bool {
+        if weightText == DisplayFormat.weightText(loadedWeightKg) {
+            return true
+        }
+        guard let value = parsedWeight else { return false }
+        return abs(value - loadedWeightKg) < 0.000_000_1
+    }
+
+    private func applyProgrammaticWeightText(_ text: String) {
+        applyingProgrammaticWeightText = true
+        weightText = text
+        applyingProgrammaticWeightText = false
     }
 
     private func currentValidationMessage() -> String? {
