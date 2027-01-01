@@ -13,6 +13,9 @@ struct EvoluneApp: App {
                     .environmentObject(session)
                     .preferredColorScheme(session.colorScheme)
                     .task {
+                        #if DEBUG
+                        ScreenshotSeed.applyIfNeeded(to: session)
+                        #endif
                         await session.rescheduleReminders()
                     }
                     .onChange(of: scenePhase) { _, phase in
