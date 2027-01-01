@@ -4,12 +4,12 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @EnvironmentObject private var session: AppSession
     @State private var backup: BackupViewModel?
-    @State private var weightText = ""
+    @State private var settingsModel: SettingsViewModel?
 
     var body: some View {
         Group {
-            if let backup {
-                SettingsScreen(backup: backup, weightText: $weightText)
+            if let backup, let settingsModel {
+                SettingsScreen(backup: backup, settingsModel: settingsModel)
             } else {
                 ProgressView()
             }
@@ -18,7 +18,11 @@ struct SettingsView: View {
             if backup == nil {
                 backup = BackupViewModel(session: session)
             }
-            weightText = String(session.settings.bodyWeightKg)
+            if settingsModel == nil {
+                settingsModel = SettingsViewModel(session: session)
+            } else {
+                settingsModel?.refreshFromSession()
+            }
         }
     }
 }
@@ -26,15 +30,49 @@ struct SettingsView: View {
 private struct SettingsScreen: View {
     @EnvironmentObject private var session: AppSession
     @ObservedObject var backup: BackupViewModel
-    @Binding var weightText: String
+    @ObservedObject var settingsModel: SettingsViewModel
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    NavigationLink {
+                        LabsView(showsOwnNavigationStack: false)
+                    } label: {
+                        LabeledContent("化验记录") {
+                            Text(settingsModel.labCountSummary)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                    }
+                } header: {
+                    Text("健康数据")
+                } footer: {
+                    Text("雌二醇化验可用于可选的 E2 曲线校准。")
+                }
+
                 Section("浓度估算") {
-                    TextField("体重 (kg)", text: $weightText)
-                        .keyboardType(.decimalPad)
-                    Button("保存体重") { saveWeight() }
+                    WeightInputRow(text: $settingsModel.weightText)
+                        .onChange(of: settingsModel.weightText) { _, _ in
+                            settingsModel.weightTextDidChange()
+                        }
+                    HStack {
+                        Button("保存") {
+                            settingsModel.saveWeight()
+                        }
+                        .disabled(!settingsModel.canSaveWeight)
+                        Spacer()
+                        if settingsModel.savedConfirmationVisible {
+                            Label("已保存", systemImage: "checkmark.circle.fill")
+                                .foregroundStyle(.green)
+                                .font(.subheadline.weight(.semibold))
+                        }
+                    }
+                    if let message = settingsModel.validationMessage {
+                        Text(message)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
                     Toggle("显示 CPA 曲线", isOn: Binding(
                         get: { session.settings.showCpaCurve },
                         set: { value in
@@ -91,6 +129,9 @@ private struct SettingsScreen: View {
                 }
             }
             .navigationTitle("设置")
+            .onChange(of: session.settings.bodyWeightKg) { _, _ in
+                settingsModel.refreshFromSession()
+            }
             .fileExporter(
                 isPresented: $backup.exporterPresented,
                 document: BackupFileDocument(data: backup.exportDocument?.data ?? Data()),
@@ -138,17 +179,6 @@ private struct SettingsScreen: View {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.12.0"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
         return "\(version) (\(build))"
-    }
-
-    private func saveWeight() {
-        let text = weightText.replacingOccurrences(of: ",", with: ".")
-        guard let value = Double(text), value.isFinite, value > 0, value <= 300 else {
-            session.lastError = "请输入 0 到 300 之间的体重。"
-            return
-        }
-        var settings = session.settings
-        settings.bodyWeightKg = value
-        session.saveSettings(settings)
     }
 }
 

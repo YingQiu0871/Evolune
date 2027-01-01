@@ -84,6 +84,20 @@ final class RecordsViewModelTests: XCTestCase {
         records.draft.antiAndrogenType = 0
         XCTAssertTrue(records.saveDraft())
         XCTAssertEqual(session.events.first?.extras["ANTI_ANDROGEN_TYPE"], 0)
+        let stored = try XCTUnwrap(session.events.first)
+        XCTAssertEqual(
+            DisplayFormat.compoundTitle(route: stored.route, ester: stored.ester, extras: stored.extras),
+            "醋酸环丙孕酮"
+        )
+        XCTAssertEqual(
+            DisplayFormat.medicationSummary(
+                route: stored.route,
+                ester: stored.ester,
+                doseMG: stored.doseMG,
+                extras: stored.extras
+            ),
+            "抗雄药物 · 醋酸环丙孕酮 · 50 mg"
+        )
     }
 }
 

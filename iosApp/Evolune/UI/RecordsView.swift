@@ -30,19 +30,27 @@ private struct RecordsScreen: View {
                 if !model.enabledPlans.isEmpty {
                     Section("从方案快速记录") {
                         ForEach(model.enabledPlans) { plan in
-                            HStack {
+                            HStack(alignment: .center, spacing: 12) {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(plan.name).font(.headline)
-                                    Text("\(DisplayFormat.routeTitle(plan.route)) · \(DisplayFormat.esterTitle(plan.ester)) · \(DisplayFormat.doseLabel(plan.doseMG))")
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
+                                    Text(plan.name)
+                                        .font(.headline)
+                                    Text(DisplayFormat.medicationSummary(
+                                        route: plan.route,
+                                        ester: plan.ester,
+                                        doseMG: plan.doseMG,
+                                        extras: plan.extras
+                                    ))
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
                                 }
-                                Spacer()
+                                Spacer(minLength: 8)
                                 Button("记录") {
                                     model.quickRecord(plan: plan, slot: model.slots(for: plan).first)
                                 }
                                 .buttonStyle(.borderedProminent)
                             }
+                            .padding(.vertical, 2)
                         }
                     }
                 }
@@ -59,17 +67,32 @@ private struct RecordsScreen: View {
                                 Button {
                                     model.beginEdit(event)
                                 } label: {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text("\(DisplayFormat.routeTitle(event.route)) · \(DisplayFormat.esterTitle(event.ester)) · \(DisplayFormat.doseLabel(event.doseMG))")
+                                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(DisplayFormat.compoundTitle(
+                                                route: event.route,
+                                                ester: event.ester,
+                                                extras: event.extras
+                                            ))
+                                            .font(.headline)
                                             .foregroundStyle(.primary)
-                                        Text(DisplayFormat.dateTime(event.occurredAtEpochMillis))
-                                            .font(.footnote)
-                                            .foregroundStyle(.secondary)
-                                        if let note = session.eventNotes[event.id], !note.isEmpty {
-                                            Text(note)
+                                            Text(DisplayFormat.routeTitle(event.route))
+                                                .font(.subheadline)
+                                                .foregroundStyle(.secondary)
+                                            Text(DisplayFormat.dateTime(event.occurredAtEpochMillis))
                                                 .font(.footnote)
                                                 .foregroundStyle(.secondary)
+                                            if let note = session.eventNotes[event.id], !note.isEmpty {
+                                                Text(note)
+                                                    .font(.footnote)
+                                                    .foregroundStyle(.secondary)
+                                            }
                                         }
+                                        Spacer(minLength: 8)
+                                        Text(DisplayFormat.doseLabel(event.doseMG))
+                                            .font(.body.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                            .monospacedDigit()
                                     }
                                 }
                                 .buttonStyle(.plain)
@@ -108,33 +131,39 @@ struct DoseEventEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("途径", selection: $model.draft.route) {
-                    ForEach(DisplayFormat.routes, id: \.wire) { item in
-                        Text(item.title).tag(item.wire)
-                    }
-                }
-                if model.draft.route == "ANTIANDROGEN" {
-                    Picker("抗雄药物", selection: $model.draft.antiAndrogenType) {
-                        ForEach(DisplayFormat.antiAndrogens, id: \.code) { item in
-                            Text(item.title).tag(item.code)
-                        }
-                    }
-                } else {
-                    Picker("药物", selection: $model.draft.ester) {
-                        ForEach(DisplayFormat.esters, id: \.wire) { item in
+                Section {
+                    Picker("途径", selection: $model.draft.route) {
+                        ForEach(DisplayFormat.routes, id: \.wire) { item in
                             Text(item.title).tag(item.wire)
                         }
                     }
+                    if model.draft.route == "ANTIANDROGEN" {
+                        Picker("抗雄药物", selection: $model.draft.antiAndrogenType) {
+                            ForEach(DisplayFormat.antiAndrogens, id: \.code) { item in
+                                Text(item.title).tag(item.code)
+                            }
+                        }
+                    } else {
+                        Picker("药物", selection: $model.draft.ester) {
+                            ForEach(DisplayFormat.esters, id: \.wire) { item in
+                                Text(item.title).tag(item.wire)
+                            }
+                        }
+                    }
+                    DoseInputRow(text: $model.draft.doseMGText)
+                    DatePicker("时间", selection: $model.draft.occurredAt)
                 }
-                TextField("剂量 (mg)", text: $model.draft.doseMGText)
-                    .keyboardType(.decimalPad)
-                DatePicker("时间", selection: $model.draft.occurredAt)
-                TextField("备注（可选）", text: $model.draft.note, axis: .vertical)
+                Section("备注") {
+                    TextField("可选", text: $model.draft.note, axis: .vertical)
+                }
                 if let message = model.validationMessage {
-                    Text(message).foregroundStyle(.red)
+                    Section {
+                        Text(message).foregroundStyle(.red)
+                    }
                 }
             }
             .navigationTitle(model.draft.id == nil ? "添加记录" : "编辑记录")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
